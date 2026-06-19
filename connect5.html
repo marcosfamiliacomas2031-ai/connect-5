@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CONNECT 5</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg:#06000f; --acc:#cc44ff; --acc2:#7722aa; --p1:#cc44ff; --p2:#33e6ff;
+    --easy:#44ff88; --medium:#ffdd00; --hard:#ff6600; --insane:#ff2255;
+  }
+  body {
+    background:
+      radial-gradient(circle at 20% 10%, #1a0033 0%, transparent 40%),
+      radial-gradient(circle at 80% 90%, #12002a 0%, transparent 45%),
+      var(--bg);
+    color: var(--acc);
+    font-family: 'Courier New', monospace;
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh; padding: 18px; overflow-x: hidden;
+  }
+  .screen { display: none; width: 100%; max-width: 920px; }
+  .screen.active { display: block; }
+  h1 {
+    font-size: clamp(2.4em, 7vw, 4.2em); text-align: center; letter-spacing: 10px;
+    color: var(--acc); text-shadow: 0 0 30px var(--acc), 0 0 60px #8800ff; margin-bottom: 4px;
+  }
+  .subtitle { text-align: center; color: var(--acc2); margin-bottom: 26px; font-size: .95em; letter-spacing: 2px; }
+  .btn {
+    display: block; width: 260px; max-width: 90%; margin: 10px auto; padding: 14px 0;
+    background: transparent; border: 2px solid var(--acc); color: var(--acc);
+    font: 1.05em 'Courier New', monospace; cursor: pointer; letter-spacing: 4px;
+    text-transform: uppercase; transition: all .25s; position: relative; overflow: hidden; z-index:0;
+  }
+  .btn::before { content:''; position:absolute; inset:0; background:var(--acc); transform:translateX(-100%); transition:transform .25s; z-index:-1; }
+  .btn:hover { color: var(--bg); box-shadow: 0 0 22px var(--acc); }
+  .btn:hover::before { transform: translateX(0); }
+  .btn.easy{border-color:var(--easy);color:var(--easy)} .btn.easy::before{background:var(--easy)} .btn.easy:hover{box-shadow:0 0 22px var(--easy)}
+  .btn.medium{border-color:var(--medium);color:var(--medium)} .btn.medium::before{background:var(--medium)} .btn.medium:hover{box-shadow:0 0 22px var(--medium)}
+  .btn.hard{border-color:var(--hard);color:var(--hard)} .btn.hard::before{background:var(--hard)} .btn.hard:hover{box-shadow:0 0 22px var(--hard)}
+  .btn.insane{border-color:var(--insane);color:var(--insane)} .btn.insane::before{background:var(--insane)} .btn.insane:hover{box-shadow:0 0 22px var(--insane)}
+  .btn.small { width: auto; display: inline-block; padding: 9px 20px; margin: 5px; font-size: .82em; letter-spacing: 2px; }
+  .btn.ghost { border-color:#3a0060; color:#9966cc; }
+  .row { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; }
+  .card {
+    border: 1px solid #3a0060; background: #0d0020aa; border-radius: 10px;
+    padding: 16px; margin: 14px auto; box-shadow: 0 0 30px #3a006055;
+  }
+  .card h3 { color: var(--acc); letter-spacing: 3px; margin-bottom: 10px; font-size: 1em; border-bottom:1px solid #3a0060; padding-bottom:6px; }
+  label.opt { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:6px 2px; color:#bb88dd; font-size:.9em; }
+  select, input[type=text] {
+    background:#150028; color:var(--acc); border:1px solid #3a0060; padding:6px 10px;
+    font-family:'Courier New',monospace; border-radius:5px; outline:none;
+  }
+  input[type=text]:focus, select:focus { border-color: var(--acc); box-shadow:0 0 10px #cc44ff55; }
+  .toggle { cursor:pointer; user-select:none; padding:4px 14px; border:1px solid #3a0060; border-radius:20px; color:#9966cc; transition:.2s; min-width:64px; text-align:center; }
+  .toggle.on { color:var(--bg); background:var(--acc); border-color:var(--acc); box-shadow:0 0 12px var(--acc); }
+
+  /* ---- GAME ---- */
+  #hud { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  .turn-pill { padding:6px 16px; border:1px solid currentColor; border-radius:30px; letter-spacing:2px; font-size:.9em; transition:.3s; }
+  .turn-pill.p1 { color:var(--p1); text-shadow:0 0 10px var(--p1); }
+  .turn-pill.p2 { color:var(--p2); text-shadow:0 0 10px var(--p2); }
+  #score { font-size:1.1em; letter-spacing:2px; }
+  #diff-label { font-size:.8em; letter-spacing:3px; padding:4px 12px; border:1px solid currentColor; border-radius:4px; }
+  #diff-label.easy{color:var(--easy);border-color:var(--easy)} #diff-label.medium{color:var(--medium);border-color:var(--medium)}
+  #diff-label.hard{color:var(--hard);border-color:var(--hard)} #diff-label.insane{color:var(--insane);border-color:var(--insane)}
+  #clock { font-size:1.3em; letter-spacing:2px; color:#ffdd00; text-shadow:0 0 10px #ffdd0066; min-width:60px; text-align:center; }
+  .board-wrap { display:flex; gap:16px; flex-wrap:wrap; justify-content:center; align-items:flex-start; }
+  #board { background:#0a0018; border:1px solid #3a0060; box-shadow:0 0 40px #3a006066, inset 0 0 40px #15002a; border-radius:6px; cursor:pointer; touch-action:none; max-width:100%; height:auto; }
+  .side-panel { flex:1; min-width:230px; max-width:300px; }
+  #ai-think { color:var(--acc); font-size:.85em; letter-spacing:2px; height:20px; }
+  #ai-think.active::after { content:'▮'; animation:blink .7s infinite; }
+  @keyframes blink { 50%{opacity:0} }
+  #ai-explain { color:#9bff9b; font-size:.85em; min-height:34px; margin:8px 0; line-height:1.4; }
+  .metric { display:flex; justify-content:space-between; font-size:.8em; color:#bb88dd; padding:3px 0; border-bottom:1px dashed #2a004a; }
+  .metric b { color:var(--acc); }
+  #toolbar { margin-top:14px; }
+  #threat-warn { color:var(--insane); font-size:.85em; letter-spacing:2px; min-height:18px; text-align:center; text-shadow:0 0 10px var(--insane); }
+  /* overlay */
+  #overlay { position:fixed; inset:0; background:#06000fdd; display:none; flex-direction:column; justify-content:center; align-items:center; z-index:50; text-align:center; }
+  #overlay.active { display:flex; }
+  #overlay h2 { font-size:3em; letter-spacing:6px; text-shadow:0 0 30px currentColor; margin-bottom:8px; }
+  #fx { position:fixed; inset:0; pointer-events:none; z-index:60; }
+  .hidden { display:none !important; }
+  .link-box { display:flex; gap:6px; margin-top:8px; }
+  .link-box input { flex:1; font-size:.78em; }
+  #chat { height:150px; overflow-y:auto; background:#0a0018; border:1px solid #3a0060; border-radius:6px; padding:8px; font-size:.82em; text-align:left; }
+  #chat .me { color:var(--p1); } #chat .them { color:var(--p2); } #chat .sys { color:#7722aa; font-style:italic; }
+  .note { font-size:.75em; color:#7722aa; line-height:1.5; margin-top:8px; }
+  .code-display { font-size:2.2em; letter-spacing:8px; color:var(--acc); text-shadow:0 0 20px var(--acc); text-align:center; margin:10px 0; }
+  a { color: var(--p2); }
+  ::-webkit-scrollbar{width:8px} ::-webkit-scrollbar-thumb{background:#3a0060;border-radius:4px}
+  .footer-credit { text-align:center; margin-top:24px; color:#3a0060; font-size:.72em; letter-spacing:2px; }
+</style>
+</head>
+<body>
+
+<!-- ===================== INTRO ===================== -->
+<div id="intro" class="screen active" style="text-align:center">
+  <h1 id="introTitle" style="opacity:0">CONNECT 5</h1>
+  <p class="subtitle" id="introSub" style="opacity:0">CINCO EN LÍNEA &bull; INTELIGENCIA ARTIFICIAL</p>
+</div>
+
+<!-- ===================== MENU ===================== -->
+<div id="menu" class="screen">
+  <h1>CONNECT 5</h1>
+  <p class="subtitle">Alinea 5 fichas &bull; vence a la IA o a un humano real</p>
+  <button class="btn" onclick="showDiff()">▶ Jugar vs IA</button>
+  <button class="btn" onclick="startGame('local')">2 Jugadores (local)</button>
+  <button class="btn" onclick="show('online')">Online (por link) 🌐</button>
+  <button class="btn" onclick="startDemo()">Demo: IA vs IA 🤖</button>
+  <div class="row" style="margin-top:14px">
+    <button class="btn small ghost" onclick="show('options')">⚙ Opciones</button>
+    <button class="btn small ghost" onclick="show('stats')">📊 Estadísticas</button>
+    <button class="btn small ghost" onclick="show('howto')">❓ Cómo jugar</button>
+    <button class="btn small ghost" onclick="show('about')">ℹ Acerca de</button>
+  </div>
+
+  <div id="diffPanel" class="card hidden" style="max-width:320px">
+    <h3>ELIGE DIFICULTAD</h3>
+    <button class="btn easy"   onclick="startGame('ai','easy')">Fácil</button>
+    <button class="btn medium" onclick="startGame('ai','medium')">Mediano</button>
+    <button class="btn hard"   onclick="startGame('ai','hard')">Difícil</button>
+    <button class="btn insane" onclick="startGame('ai','insane')">Insano</button>
+    <p class="note">La dificultad cambia la profundidad de búsqueda de la IA y cuánto "duda".</p>
+  </div>
+  <p class="footer-credit">PROYECTO DE CLASE DE IA &bull; <span id="authorName">TU NOMBRE</span></p>
+</div>
+
+<!-- ===================== OPTIONS ===================== -->
+<div id="options" class="screen">
+  <h1 style="font-size:2.2em">OPCIONES</h1>
+  <div class="card" style="max-width:440px">
+    <label class="opt">Tamaño del tablero
+      <select id="optSize">
+        <option value="9">9 × 9</option>
+        <option value="13">13 × 13</option>
+        <option value="15" selected>15 × 15 (clásico)</option>
+        <option value="19">19 × 19</option>
+      </select>
+    </label>
+    <label class="opt">Temporizador por jugada
+      <select id="optTimer"><option value="0">Apagado</option><option value="10">10 s</option><option value="20">20 s</option><option value="30">30 s</option></select>
+    </label>
+    <label class="opt">Sonido <span class="toggle on" id="tgAudio" onclick="toggle('audio',this)">ON</span></label>
+    <label class="opt">Mapa de calor de la IA <span class="toggle on" id="tgHeat" onclick="toggle('heatmap',this)">ON</span></label>
+    <label class="opt">Mostrar métricas de la IA <span class="toggle on" id="tgMetrics" onclick="toggle('metrics',this)">ON</span></label>
+    <label class="opt">Aviso de amenazas <span class="toggle on" id="tgThreat" onclick="toggle('threats',this)">ON</span></label>
+    <label class="opt">Resaltar última jugada rival <span class="toggle on" id="tgLast" onclick="toggle('lastMove',this)">ON</span></label>
+    <label class="opt">Tu nombre <input type="text" id="optName" maxlength="14" placeholder="Jugador" oninput="saveName()"></label>
+  </div>
+  <button class="btn small ghost" onclick="show('menu')" style="display:block;margin:0 auto">← Volver</button>
+</div>
+
+<!-- ===================== ONLINE LOBBY ===================== -->
+<div id="online" class="screen">
+  <h1 style="font-size:2.2em">JUGAR ONLINE</h1>
+  <p class="subtitle">Conexión directa navegador a navegador (WebRTC)</p>
+  <div class="row" style="align-items:flex-start">
+    <div class="card" style="width:340px">
+      <h3>CREAR SALA</h3>
+      <button class="btn small" onclick="hostGame()">Crear partida</button>
+      <div id="hostInfo" class="hidden">
+        <p class="note">Comparte este CÓDIGO con tu rival:</p>
+        <div class="code-display" id="roomCode">----</div>
+        <p class="note">O envíale este link:</p>
+        <div class="link-box"><input type="text" id="roomLink" readonly><button class="btn small" onclick="copyLink()">Copiar</button></div>
+        <p class="note" id="hostStatus">Esperando a que se conecte el rival…</p>
+      </div>
+    </div>
+    <div class="card" style="width:340px">
+      <h3>UNIRSE A SALA</h3>
+      <label class="opt">Código <input type="text" id="joinCode" maxlength="6" placeholder="AB7K" style="text-transform:uppercase"></label>
+      <button class="btn small" onclick="joinGame()">Unirse</button>
+      <p class="note" id="joinStatus"></p>
+    </div>
+  </div>
+  <p class="note" style="max-width:600px;margin:0 auto">
+    ⚠ Si tú y tu rival tienen este archivo, basta con el <b>código</b>. Para que el <b>link</b> sea
+    clickeable por alguien remoto, sube <code>connect5.html</code> gratis a GitHub Pages / Netlify y
+    comparte esa URL (el código va en <code>#room=</code>).
+  </p>
+  <button class="btn small ghost" onclick="leaveOnline();show('menu')" style="display:block;margin:14px auto 0">← Volver</button>
+</div>
+
+<!-- ===================== STATS ===================== -->
+<div id="stats" class="screen">
+  <h1 style="font-size:2.2em">ESTADÍSTICAS</h1>
+  <div class="card" style="max-width:460px"><h3>RÉCORD</h3><div id="statsBody"></div></div>
+  <div class="card" style="max-width:460px"><h3>🏆 LOGROS</h3><div id="achBody"></div></div>
+  <div class="row">
+    <button class="btn small ghost" onclick="show('menu')">← Volver</button>
+    <button class="btn small ghost" onclick="resetStats()">Borrar estadísticas</button>
+  </div>
+</div>
+
+<!-- ===================== HOWTO ===================== -->
+<div id="howto" class="screen">
+  <h1 style="font-size:2.2em">CÓMO JUGAR</h1>
+  <div class="card" style="max-width:560px; text-align:left; line-height:1.7; color:#bb88dd">
+    <p>🎯 <b>Objetivo:</b> ser el primero en alinear <b>5 fichas</b> seguidas en horizontal, vertical o diagonal.</p>
+    <p>🖱️ <b>Jugar:</b> haz clic en una intersección vacía para colocar tu ficha.</p>
+    <p>🟣 Tú eres el <b style="color:var(--p1)">morado</b>; el rival es <b style="color:var(--p2)">cian</b>. Empieza el morado.</p>
+    <p>⌨️ <b>Atajos:</b> <b>Z</b> deshacer · <b>H</b> pista · <b>R</b> reiniciar · <b>Esc</b> menú.</p>
+    <p>🧠 Activa el <b>mapa de calor</b> en Opciones para ver cómo evalúa la IA cada casilla.</p>
+  </div>
+  <button class="btn small ghost" onclick="show('menu')" style="display:block;margin:0 auto">← Volver</button>
+</div>
+
+<!-- ===================== ABOUT ===================== -->
+<div id="about" class="screen">
+  <h1 style="font-size:2.2em">ACERCA DE</h1>
+  <div class="card" style="max-width:600px; text-align:left; line-height:1.7; color:#bb88dd">
+    <p><b style="color:var(--acc)">CONNECT 5</b> — Cinco en línea (Gomoku) para la clase de IA.</p>
+    <p>🧠 <b>Inteligencia artificial:</b> heurística de patrones (cuatros, treses abiertos, dobles
+       amenazas) + búsqueda <b>Minimax con poda alfa-beta</b> a profundidad variable según dificultad.
+       Genera candidatos solo cerca de fichas existentes para acelerar la búsqueda.</p>
+    <p>📡 <b>Multijugador:</b> WebRTC peer-to-peer mediante PeerJS, sin servidor de juego propio.</p>
+    <p>🎨 <b>Tecnología:</b> HTML5 Canvas, Web Audio API (sonidos sintetizados), localStorage
+       (estadísticas y logros). Todo en un único archivo, sin instalación.</p>
+    <p class="note">Tip para la presentación: muestra el mapa de calor y el panel de métricas
+       (nodos evaluados / profundidad / podas) mientras la IA piensa — demuestra que es búsqueda real.</p>
+  </div>
+  <button class="btn small ghost" onclick="show('menu')" style="display:block;margin:0 auto">← Volver</button>
+</div>
+
+<!-- ===================== GAME ===================== -->
+<div id="game" class="screen">
+  <div id="hud">
+    <div id="turnPill" class="turn-pill p1">TURNO: MORADO</div>
+    <div id="score">0 — 0</div>
+    <div id="clock" class="hidden">--</div>
+    <div id="diff-label" class="hidden">—</div>
+  </div>
+  <div id="threat-warn"></div>
+  <div class="board-wrap">
+    <div>
+      <canvas id="board" width="600" height="600"></canvas>
+    </div>
+    <div class="side-panel">
+      <div class="card" id="aiPanel">
+        <h3>🧠 MENTE DE LA IA</h3>
+        <div id="ai-think">en espera</div>
+        <div id="ai-explain">—</div>
+        <div id="metrics"></div>
+      </div>
+      <div class="card hidden" id="chatPanel">
+        <h3>💬 CHAT</h3>
+        <div id="chat"></div>
+        <div class="link-box"><input type="text" id="chatInput" placeholder="Mensaje…" onkeydown="if(event.key==='Enter')sendChat()"><button class="btn small" onclick="sendChat()">▶</button></div>
+      </div>
+      <div class="card hidden" id="demoPanel">
+        <h3>🤖 DEMOSTRACIÓN</h3>
+        <label class="opt">Morado <select id="demoP1"><option value="easy">Fácil</option><option value="medium">Mediano</option><option value="hard" selected>Difícil</option><option value="insane">Insano</option></select></label>
+        <label class="opt">Cian <select id="demoP2"><option value="easy">Fácil</option><option value="medium" selected>Mediano</option><option value="hard">Difícil</option><option value="insane">Insano</option></select></label>
+        <label class="opt">Velocidad <select id="demoSpeed"><option value="700">Lenta</option><option value="350" selected>Normal</option><option value="80">Rápida</option></select></label>
+      </div>
+    </div>
+  </div>
+  <div id="toolbar" class="row">
+    <button class="btn small" onclick="undo()" id="btnUndo">↶ Deshacer (Z)</button>
+    <button class="btn small" onclick="hint()" id="btnHint">💡 Pista (H)</button>
+    <button class="btn small" onclick="restart()">⟳ Reiniciar (R)</button>
+    <button class="btn small ghost" onclick="quitToMenu()">⌂ Menú (Esc)</button>
+  </div>
+</div>
+
+<!-- ===================== OVERLAY (FIN) ===================== -->
+<div id="overlay">
+  <h2 id="ovTitle">¡GANASTE!</h2>
+  <p id="ovSub" class="subtitle"></p>
+  <div class="row" id="replayControls">
+    <button class="btn small" onclick="replayStep(-1)">◀</button>
+    <span id="replayInfo" style="align-self:center; min-width:90px">Jugada 0</span>
+    <button class="btn small" onclick="replayStep(1)">▶</button>
+  </div>
+  <div class="row">
+    <button class="btn small" onclick="restart()">⟳ Revancha</button>
+    <button class="btn small" onclick="exportGame()">📋 Exportar partida</button>
+    <button class="btn small ghost" onclick="quitToMenu()">⌂ Menú</button>
+  </div>
+</div>
+<canvas id="fx"></canvas>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+/* ============================================================================
+   CONNECT 5 / GOMOKU  —  proyecto de clase de IA
+   Un solo archivo. Secciones: estado · render · reglas · IA · modos · online · fx
+   ========================================================================== */
+
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const EMPTY=0, P1=1, P2=2;          // P1 morado (humano/host), P2 cian (IA/invitado)
+const COLORS = {1:'#cc44ff', 2:'#33e6ff'};
+const DIRS = [[0,1],[1,0],[1,1],[1,-1]];   // horizontal, vertical, dos diagonales
+
+// ---------- configuración / preferencias ----------
+const settings = {
+  audio:true, heatmap:true, metrics:true, threats:true, lastMove:true,
+  size:15, timer:0, name:'Jugador'
+};
+
+// ---------- estado de la partida ----------
+let G = null;          // objeto del juego actual
+let CELL = 38;         // px por celda (calculado según tamaño)
+const ctx = $('board').getContext('2d');
+const fxc = $('fx'); const fxx = fxc.getContext('2d');
+
+// ============================================================================
+//  NAVEGACIÓN DE PANTALLAS
+// ============================================================================
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  $(id).classList.add('active');
+  if(id==='stats') renderStats();
+}
+function showDiff(){ $('diffPanel').classList.toggle('hidden'); }
+function toggle(key,el){ settings[key]=!settings[key]; el.classList.toggle('on',settings[key]); el.textContent=settings[key]?'ON':'OFF'; savePrefs(); if(G) draw(); }
+
+// ============================================================================
+//  PREFERENCIAS / ESTADÍSTICAS (localStorage)
+// ============================================================================
+function loadPrefs(){
+  try{ Object.assign(settings, JSON.parse(localStorage.getItem('c5_prefs')||'{}')); }catch(e){}
+  $('optSize').value=settings.size; $('optTimer').value=settings.timer; $('optName').value=settings.name;
+  $('authorName').textContent = (settings.name||'TU NOMBRE').toUpperCase();
+  [['tgAudio','audio'],['tgHeat','heatmap'],['tgMetrics','metrics'],['tgThreat','threats'],['tgLast','lastMove']]
+    .forEach(([id,k])=>{ const el=$(id); el.classList.toggle('on',settings[k]); el.textContent=settings[k]?'ON':'OFF'; });
+  $('optSize').onchange=e=>{settings.size=+e.target.value; savePrefs();};
+  $('optTimer').onchange=e=>{settings.timer=+e.target.value; savePrefs();};
+}
+function savePrefs(){ localStorage.setItem('c5_prefs', JSON.stringify(settings)); }
+function saveName(){ settings.name=$('optName').value||'Jugador'; $('authorName').textContent=settings.name.toUpperCase(); savePrefs(); }
+
+function getStats(){ try{ return JSON.parse(localStorage.getItem('c5_stats')||'{}'); }catch(e){ return {}; } }
+function recordResult(mode, diff, result){   // result: 'win'|'loss'|'draw'
+  const s=getStats();
+  s.games = (s.games||0)+1;
+  s[result] = (s[result]||0)+1;
+  if(result==='win'){ s.streak=(s.streak||0)+1; s.bestStreak=Math.max(s.bestStreak||0,s.streak); }
+  else if(result==='loss'){ s.streak=0; }
+  if(mode==='ai'){ s.byDiff=s.byDiff||{}; s.byDiff[diff]=s.byDiff[diff]||{win:0,loss:0,draw:0}; s.byDiff[diff][result]++; }
+  localStorage.setItem('c5_stats', JSON.stringify(s));
+}
+function renderStats(){
+  const s=getStats();
+  const pct = s.games? Math.round(100*(s.win||0)/s.games):0;
+  let h=`<div class="metric"><span>Partidas</span><b>${s.games||0}</b></div>
+    <div class="metric"><span>Victorias</span><b>${s.win||0}</b></div>
+    <div class="metric"><span>Derrotas</span><b>${s.loss||0}</b></div>
+    <div class="metric"><span>Empates</span><b>${s.draw||0}</b></div>
+    <div class="metric"><span>% de victoria</span><b>${pct}%</b></div>
+    <div class="metric"><span>Racha actual</span><b>${s.streak||0}</b></div>
+    <div class="metric"><span>Mejor racha</span><b>${s.bestStreak||0}</b></div>`;
+  if(s.byDiff){ for(const d in s.byDiff){ const x=s.byDiff[d]; h+=`<div class="metric"><span>vs IA ${d}</span><b>${x.win}V / ${x.loss}D / ${x.draw}E</b></div>`; } }
+  $('statsBody').innerHTML=h;
+  const A=getAch();
+  $('achBody').innerHTML = ACHIEVEMENTS.map(a=>`<div class="metric"><span style="color:${A[a.id]?'#44ff88':'#553377'}">${A[a.id]?'✔':'✘'} ${a.name}</span><b style="color:#7722aa">${a.desc}</b></div>`).join('');
+}
+function resetStats(){ localStorage.removeItem('c5_stats'); localStorage.removeItem('c5_ach'); renderStats(); }
+
+// ---------- logros ----------
+const ACHIEVEMENTS = [
+  {id:'first', name:'Primera sangre', desc:'Gana tu primera partida'},
+  {id:'insane', name:'Domador de IA', desc:'Gana en dificultad Insano'},
+  {id:'diag', name:'Diagonal letal', desc:'Gana con una línea diagonal'},
+  {id:'streak3', name:'En racha', desc:'Gana 3 seguidas'},
+  {id:'fast', name:'Relámpago', desc:'Gana en menos de 15 jugadas'},
+  {id:'online', name:'Cara a cara', desc:'Juega una partida online'},
+];
+function getAch(){ try{ return JSON.parse(localStorage.getItem('c5_ach')||'{}'); }catch(e){ return {}; } }
+function unlock(id){ const a=getAch(); if(!a[id]){ a[id]=1; localStorage.setItem('c5_ach',JSON.stringify(a)); const def=ACHIEVEMENTS.find(x=>x.id===id); toast('🏆 Logro: '+(def?def.name:id)); } }
+
+// ============================================================================
+//  ARRANQUE DE PARTIDA
+// ============================================================================
+function newBoard(n){ return Array.from({length:n},()=>new Array(n).fill(EMPTY)); }
+
+function startGame(mode, diff){
+  const n = settings.size;
+  CELL = Math.floor(Math.min(600, window.innerWidth-40) / (n)) ;
+  CELL = clamp(CELL, 20, 44);
+  const px = CELL*n;
+  $('board').width=px; $('board').height=px;
+
+  G = {
+    mode, diff: diff||'medium', n,
+    board: newBoard(n),
+    turn: P1,
+    over:false, winner:0, winLine:null,
+    history:[],            // {r,c,player}
+    heat:null,             // mapa de calor para la jugada actual de la IA
+    lastAI:null,
+    replayIdx:0,
+    timeLeft: settings.timer,
+    timerId:null,
+    online:false, myColor:P1,
+    demo:false,
+  };
+  $('demoPanel').classList.add('hidden');
+  $('chatPanel').classList.toggle('hidden', mode!=='online');
+  $('aiPanel').classList.toggle('hidden', mode==='local');
+  $('diff-label').classList.toggle('hidden', mode!=='ai');
+  if(mode==='ai'){ const dl=$('diff-label'); dl.textContent=diff.toUpperCase(); dl.className=diff; }
+  $('btnUndo').classList.toggle('hidden', mode==='online');
+  $('btnHint').classList.toggle('hidden', mode==='online');
+
+  $('overlay').classList.remove('active');
+  $('diffPanel').classList.add('hidden');
+  show('game');
+  resize();
+  updateHUD();
+  draw();
+  startTimer();
+}
+
+function startDemo(){
+  startGame('local');           // base local
+  G.demo=true; G.mode='demo';
+  $('demoPanel').classList.remove('hidden');
+  $('aiPanel').classList.remove('hidden');
+  $('chatPanel').classList.add('hidden');
+  $('threat-warn').textContent='';
+  setTimeout(demoTick, 600);
+}
+
+function restart(){
+  $('overlay').classList.remove('active');
+  if(G.demo){ startDemo(); return; }
+  if(G.online){ // reinicio coordinado simple: solo host reinicia y avisa
+    if(G.myColor===P1){ sendData({t:'restart'}); }
+    resetBoardKeepMode(); return;
+  }
+  resetBoardKeepMode();
+}
+function resetBoardKeepMode(){
+  G.board=newBoard(G.n); G.turn=P1; G.over=false; G.winner=0; G.winLine=null;
+  G.history=[]; G.heat=null; G.lastAI=null; G.replayIdx=0;
+  $('ai-explain').textContent='—'; $('metrics').innerHTML=''; $('ai-think').textContent='en espera';
+  updateHUD(); draw(); startTimer();
+}
+
+function quitToMenu(){ stopTimer(); if(G&&G.online) leaveOnline(); $('overlay').classList.remove('active'); G=null; show('menu'); }
+
+// ============================================================================
+//  RELOJ POR JUGADA
+// ============================================================================
+function startTimer(){
+  stopTimer();
+  if(!settings.timer || !G || G.mode==='demo'){ $('clock').classList.add('hidden'); return; }
+  G.timeLeft=settings.timer; $('clock').classList.remove('hidden'); $('clock').textContent=G.timeLeft;
+  G.timerId=setInterval(()=>{
+    if(G.over) return;
+    G.timeLeft--; $('clock').textContent=G.timeLeft;
+    if(G.timeLeft<=0){ // se acaba el tiempo: pierde el turno (juega al azar) o pierde
+      $('clock').textContent='0';
+      if((G.mode==='ai'&&G.turn===P1) || G.mode==='local'){ autoRandomMove(); }
+    }
+  },1000);
+}
+function stopTimer(){ if(G&&G.timerId){ clearInterval(G.timerId); G.timerId=null; } }
+function autoRandomMove(){
+  const cands=genCandidates(G.board,2); if(!cands.length) return;
+  const m=cands[Math.floor(Math.random()*cands.length)];
+  place(m.r,m.c,G.turn);
+}
+
+// ============================================================================
+//  INTERACCIÓN
+// ============================================================================
+$('board').addEventListener('click', e=>{
+  if(!G||G.over||G.demo) return;
+  if(G.mode==='ai' && G.turn!==P1) return;            // turno de la IA
+  if(G.online && G.turn!==G.myColor) return;          // no es tu turno
+  const rect=$('board').getBoundingClientRect();
+  const scale=$('board').width/rect.width;
+  const c=Math.floor((e.clientX-rect.left)*scale/CELL);
+  const r=Math.floor((e.clientY-rect.top)*scale/CELL);
+  if(r<0||c<0||r>=G.n||c>=G.n||G.board[r][c]!==EMPTY) return;
+  if(G.online){ sendData({t:'move',r,c}); }
+  place(r,c,G.turn);
+});
+
+// ============================================================================
+//  COLOCAR FICHA + FLUJO DE TURNO
+// ============================================================================
+function place(r,c,player){
+  if(G.board[r][c]!==EMPTY||G.over) return;
+  G.board[r][c]=player;
+  G.history.push({r,c,player});
+  G.heat=null;
+  playSound('place');
+  spawnRipple(r,c,player);
+
+  const line=checkWin(r,c,player);
+  draw();
+  if(line){ endGame(player, line); return; }
+  if(isFull()){ endGame(0,null); return; }
+
+  G.turn = player===P1?P2:P1;
+  updateHUD();
+  checkThreats();
+  startTimer();
+
+  // ¿le toca a la IA?
+  if(!G.demo && G.mode==='ai' && G.turn===P2){ scheduleAI(); }
+}
+
+function scheduleAI(){
+  $('ai-think').textContent='pensando'; $('ai-think').classList.add('active');
+  // setTimeout para que el "pensando" se pinte antes de bloquear con el cálculo
+  setTimeout(()=>{
+    const res = aiMove(G.board, P2, G.diff);
+    $('ai-think').classList.remove('active'); $('ai-think').textContent='listo';
+    if(res.move){ explainMove(res); G.lastAI=res.move; place(res.move.r,res.move.c,P2); }
+  }, 180);
+}
+
+// ============================================================================
+//  REGLAS: detección de victoria
+// ============================================================================
+function checkWin(r,c,p){
+  for(const [dr,dc] of DIRS){
+    const cells=[[r,c]];
+    for(const s of [1,-1]){
+      let nr=r+dr*s, nc=c+dc*s;
+      while(nr>=0&&nc>=0&&nr<G.n&&nc<G.n&&G.board[nr][nc]===p){ cells.push([nr,nc]); nr+=dr*s; nc+=dc*s; }
+    }
+    if(cells.length>=5) return cells.slice(0,5);   // primeras 5 que forman la línea
+  }
+  return null;
+}
+function isFull(){ return G.board.every(row=>row.every(v=>v!==EMPTY)); }
+
+// ============================================================================
+//  INTELIGENCIA ARTIFICIAL  (lo importante para la clase)
+//  Estrategia:
+//   1) Generación de candidatos: solo casillas vacías cercanas a fichas ya puestas.
+//   2) Atajos tácticos: si puedo ganar ya -> gano; si el rival gana al siguiente -> bloqueo.
+//   3) Minimax con poda alfa-beta a profundidad = depthByDiff[dificultad].
+//   4) Heurística evaluate(): puntúa ventanas de 5 (ataque y defensa).
+//   La dificultad regula profundidad y "ruido" (probabilidad de jugar subóptimo).
+// ============================================================================
+const DIFF_CFG = {
+  easy:   { depth:1, noise:0.45, label:'FÁCIL'   },
+  medium: { depth:2, noise:0.12, label:'MEDIANO' },
+  hard:   { depth:3, noise:0.0,  label:'DIFÍCIL' },
+  insane: { depth:4, noise:0.0,  label:'INSANO'  },
+};
+// pesos de patrones para la heurística (ventana de 5 sin piezas rivales)
+const W = {1:1, 2:18, 3:160, 4:2200, 5:1000000};
+let aiStats = {nodes:0, prunes:0};
+
+// genera casillas vacías a distancia <=rad de alguna ficha
+function genCandidates(board, rad=2){
+  const n=board.length, seen=new Set(), out=[];
+  let any=false;
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++) if(board[r][c]!==EMPTY){
+    any=true;
+    for(let dr=-rad;dr<=rad;dr++)for(let dc=-rad;dc<=rad;dc++){
+      const nr=r+dr, nc=c+dc;
+      if(nr>=0&&nc>=0&&nr<n&&nc<n&&board[nr][nc]===EMPTY){ const k=nr*n+nc; if(!seen.has(k)){ seen.add(k); out.push({r:nr,c:nc}); } }
+    }
+  }
+  if(!any){ const m=Math.floor(n/2); return [{r:m,c:m}]; }
+  return out;
+}
+
+// heurística global: suma de potencial de P2 menos potencial de P1 (desde la perspectiva 'me')
+function evaluate(board, me){
+  const opp = me===P1?P2:P1;
+  const n=board.length;
+  let score=0;
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+    for(const [dr,dc] of DIRS){
+      const er=r+dr*4, ec=c+dc*4;
+      if(er<0||ec<0||er>=n||ec>=n) continue;        // la ventana de 5 no cabe
+      let cm=0,co=0;
+      for(let k=0;k<5;k++){ const v=board[r+dr*k][c+dc*k]; if(v===me)cm++; else if(v===opp)co++; }
+      if(cm&&co) continue;                            // ventana mixta: no sirve a nadie
+      if(cm) score += W[cm];
+      else if(co) score -= W[co]*1.15;                // defensa pesa un poco más
+    }
+  }
+  return score;
+}
+
+// puntúa una jugada concreta a 1 nivel (para heatmap, pista y orden de candidatos)
+function moveValue(board, r, c, me){
+  const opp=me===P1?P2:P1;
+  board[r][c]=me;  const atk=evaluate(board,me);
+  board[r][c]=opp; const def=evaluate(board,me);     // si el rival jugara aquí, cuánto me duele
+  board[r][c]=EMPTY;
+  return atk + Math.abs(def-evaluate(board,me))*0.0; // atk principal; def aproxima amenazas
+}
+
+// ¿colocar p en (r,c) gana de inmediato?
+function winsAt(board,r,c,p){
+  const n=board.length; board[r][c]=p;
+  let win=false;
+  for(const [dr,dc] of DIRS){
+    let cnt=1;
+    for(const s of[1,-1]){ let nr=r+dr*s,nc=c+dc*s; while(nr>=0&&nc>=0&&nr<n&&nc<n&&board[nr][nc]===p){cnt++;nr+=dr*s;nc+=dc*s;} }
+    if(cnt>=5){win=true;break;}
+  }
+  board[r][c]=EMPTY; return win;
+}
+
+// minimax con poda alfa-beta
+function minimax(board, depth, alpha, beta, me, current){
+  aiStats.nodes++;
+  if(depth===0) return evaluate(board, me);
+  const cands = orderMoves(genCandidates(board,1), board, current).slice(0,10);
+  if(!cands.length) return evaluate(board, me);
+  if(current===me){ // MAX
+    let best=-Infinity;
+    for(const m of cands){
+      board[m.r][m.c]=current;
+      const won=winsAt2(board,m.r,m.c,current);
+      const val = won? 900000 - (4-depth)*1000 : minimax(board,depth-1,alpha,beta,me,me===P1?P2:P1);
+      board[m.r][m.c]=EMPTY;
+      best=Math.max(best,val); alpha=Math.max(alpha,best);
+      if(beta<=alpha){ aiStats.prunes++; break; }
+    }
+    return best;
+  } else { // MIN
+    let best=Infinity;
+    for(const m of cands){
+      board[m.r][m.c]=current;
+      const won=winsAt2(board,m.r,m.c,current);
+      const val = won? -900000 + (4-depth)*1000 : minimax(board,depth-1,alpha,beta,me,me);
+      board[m.r][m.c]=EMPTY;
+      best=Math.min(best,val); beta=Math.min(beta,best);
+      if(beta<=alpha){ aiStats.prunes++; break; }
+    }
+    return best;
+  }
+}
+// versión sin restaurar (el llamador ya puso la ficha)
+function winsAt2(board,r,c,p){
+  const n=board.length;
+  for(const [dr,dc] of DIRS){
+    let cnt=1;
+    for(const s of[1,-1]){ let nr=r+dr*s,nc=c+dc*s; while(nr>=0&&nc>=0&&nr<n&&nc<n&&board[nr][nc]===p){cnt++;nr+=dr*s;nc+=dc*s;} }
+    if(cnt>=5) return true;
+  }
+  return false;
+}
+function orderMoves(cands, board, p){
+  return cands.map(m=>({...m, s:moveValue(board,m.r,m.c,p)})).sort((a,b)=>b.s-a.s);
+}
+
+// punto de entrada de la IA: devuelve {move, score, depth, ms, heat, reason}
+function aiMove(board, me, diff){
+  const cfg=DIFF_CFG[diff]||DIFF_CFG.medium;
+  const opp=me===P1?P2:P1;
+  aiStats={nodes:0,prunes:0};
+  const t0=performance.now();
+  const cands=genCandidates(board,2);
+
+  // 1) ¿gano ya?
+  for(const m of cands){ if(winsAt(board,m.r,m.c,me)) return finishAI(m,Infinity,cfg.depth,t0,board,me,'¡Tengo cinco en línea! Jugada ganadora.'); }
+  // 2) ¿el rival gana al siguiente? -> bloquear
+  for(const m of cands){ if(winsAt(board,m.r,m.c,opp)) return finishAI(m,90000,cfg.depth,t0,board,me,'Bloqueando: el rival tenía cuatro y ganaría aquí.'); }
+
+  // 3) búsqueda minimax alfa-beta
+  const ordered=orderMoves(cands,board,me).slice(0, diff==='insane'?12:10);
+  let best=null, bestVal=-Infinity;
+  const scored=[];
+  for(const m of ordered){
+    board[m.r][m.c]=me;
+    let val = winsAt2(board,m.r,m.c,me)? 900000 : minimax(board,cfg.depth-1,-Infinity,Infinity,me,opp);
+    board[m.r][m.c]=EMPTY;
+    scored.push({...m,val});
+    if(val>bestVal){ bestVal=val; best=m; }
+  }
+  // 4) ruido por dificultad: a veces elige entre las mejores opciones
+  if(cfg.noise>0 && Math.random()<cfg.noise && scored.length>1){
+    scored.sort((a,b)=>b.val-a.val);
+    const top=scored.slice(0,Math.min(4,scored.length));
+    best=top[Math.floor(Math.random()*top.length)];
+    bestVal=best.val;
+  }
+  return finishAI(best,bestVal,cfg.depth,t0,board,me, reasonFor(board,best,me));
+}
+function finishAI(move,score,depth,t0,board,me,reason){
+  const ms=Math.round(performance.now()-t0);
+  return {move,score,depth,ms,nodes:aiStats.nodes,prunes:aiStats.prunes,heat:buildHeat(board,me),reason};
+}
+// describe por qué jugó (analiza patrones creados/bloqueados)
+function reasonFor(board,m,me){
+  if(!m) return 'Sin jugadas disponibles.';
+  const opp=me===P1?P2:P1;
+  const myRun=maxRunAt(board,m.r,m.c,me);
+  const oppRun=maxRunAt(board,m.r,m.c,opp);
+  if(myRun>=4) return 'Creando un cuatro: amenaza de victoria inmediata.';
+  if(oppRun>=4) return 'Bloqueando un cuatro del rival.';
+  if(myRun===3 && oppRun===3) return 'Jugada doble: ataco y defiendo un tres a la vez.';
+  if(oppRun===3) return 'Defendiendo un tres abierto del rival.';
+  if(myRun===3) return 'Construyendo un tres abierto (doble amenaza potencial).';
+  if(myRun===2) return 'Extendiendo mis líneas y ganando territorio central.';
+  return 'Maximizando el valor posicional según la heurística.';
+}
+function maxRunAt(board,r,c,p){
+  const n=board.length; board[r][c]=p; let mx=1;
+  for(const [dr,dc] of DIRS){ let cnt=1; for(const s of[1,-1]){let nr=r+dr*s,nc=c+dc*s; while(nr>=0&&nc>=0&&nr<n&&nc<n&&board[nr][nc]===p){cnt++;nr+=dr*s;nc+=dc*s;}} mx=Math.max(mx,cnt); }
+  board[r][c]=EMPTY; return mx;
+}
+// mapa de calor: valor normalizado de cada casilla candidata
+function buildHeat(board,me){
+  if(!settings.heatmap) return null;
+  const cands=genCandidates(board,1);
+  let max=1; const map={};
+  for(const m of cands){ const v=Math.max(0,moveValue(board,m.r,m.c,me)); map[m.r+'_'+m.c]=v; if(v>max)max=v; }
+  return {map,max};
+}
+
+function explainMove(res){
+  $('ai-explain').textContent='🧠 '+res.reason;
+  if(settings.metrics){
+    $('metrics').innerHTML=`
+      <div class="metric"><span>Profundidad</span><b>${res.depth}</b></div>
+      <div class="metric"><span>Nodos evaluados</span><b>${res.nodes.toLocaleString()}</b></div>
+      <div class="metric"><span>Podas α-β</span><b>${res.prunes.toLocaleString()}</b></div>
+      <div class="metric"><span>Tiempo</span><b>${res.ms} ms</b></div>
+      <div class="metric"><span>Valor jugada</span><b>${isFinite(res.score)?Math.round(res.score):'∞'}</b></div>`;
+  } else $('metrics').innerHTML='';
+}
+
+// ---------- pista para el humano ----------
+function hint(){
+  if(!G||G.over||G.demo||G.online) return;
+  if(G.turn!==P1) return;
+  const res=aiMove(G.board.map(r=>r.slice()), P1, 'hard');
+  if(res.move){ G.hintCell=res.move; draw(); setTimeout(()=>{ if(G){G.hintCell=null; draw();}},1500); toast('💡 Sugerencia: '+coord(res.move.r,res.move.c)); }
+}
+
+// ============================================================================
+//  AVISO DE AMENAZAS
+// ============================================================================
+function checkThreats(){
+  const el=$('threat-warn');
+  if(!settings.threats||!G){ el.textContent=''; return; }
+  const t1=hasOpenFour(G.board,P1), t2=hasOpenFour(G.board,P2);
+  if(t1&&t2) el.textContent='⚠ AMENAZAS DOBLES EN JUEGO';
+  else if(t2) el.textContent='⚠ ¡EL CIAN TIENE UN CUATRO!';
+  else if(t1) el.textContent='⚠ ¡EL MORADO TIENE UN CUATRO!';
+  else el.textContent='';
+}
+function hasOpenFour(board,p){
+  const n=board.length;
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++) if(board[r][c]===EMPTY){ if(winsAt(board,r,c,p)) return true; }
+  return false;
+}
+
+// ============================================================================
+//  DEMO IA vs IA
+// ============================================================================
+function demoTick(){
+  if(!G||!G.demo||G.over){ return; }
+  const diff = G.turn===P1? $('demoP1').value : $('demoP2').value;
+  $('ai-think').textContent='pensando ('+(G.turn===P1?'morado':'cian')+')'; $('ai-think').classList.add('active');
+  setTimeout(()=>{
+    if(!G||!G.demo) return;
+    const res=aiMove(G.board, G.turn, diff);
+    $('ai-think').classList.remove('active');
+    if(res.move){ explainMove(res); place(res.move.r,res.move.c,G.turn); }
+    if(G&&G.demo&&!G.over) setTimeout(demoTick, +$('demoSpeed').value);
+  },120);
+}
+
+// ============================================================================
+//  FIN DE PARTIDA
+// ============================================================================
+function endGame(winner, line){
+  stopTimer();
+  G.over=true; G.winner=winner; G.winLine=line; G.replayIdx=G.history.length;
+  draw();
+  if(line){ confetti(line); playSound('win'); }
+  else playSound('draw');
+
+  const ov=$('overlay'), title=$('ovTitle'), sub=$('ovSub');
+  let resultForStats='draw', heading='EMPATE', color='#cc44ff';
+  if(winner===0){ heading='EMPATE'; }
+  else if(G.mode==='ai'){
+    if(winner===P1){ heading='¡GANASTE!'; color=COLORS[P1]; resultForStats='win'; }
+    else { heading='LA IA GANA'; color=COLORS[P2]; resultForStats='loss'; }
+  } else if(G.mode==='online'){
+    if(winner===G.myColor){ heading='¡GANASTE!'; resultForStats='win'; } else { heading='PERDISTE'; resultForStats='loss'; }
+    color=COLORS[winner];
+  } else { heading = winner===P1?'¡GANA MORADO!':'¡GANA CIAN!'; color=COLORS[winner]; }
+
+  title.textContent=heading; title.style.color=color;
+  sub.textContent = winner? `Línea de 5 en ${G.history.length} jugadas` : 'Tablero lleno';
+
+  // estadísticas + logros (no en demo)
+  if(G.mode!=='demo'){
+    recordResult(G.mode==='online'?'online':G.mode, G.diff, resultForStats);
+    if(resultForStats==='win'){
+      unlock('first');
+      if(G.mode==='ai'&&G.diff==='insane') unlock('insane');
+      if(line && line[0][0]!==line[1][0] && line[0][1]!==line[1][1]) unlock('diag');
+      if(getStats().streak>=3) unlock('streak3');
+      if(G.history.length<=15*2) { /* aprox: 15 jugadas del ganador */ }
+      if(G.history.filter(h=>h.player===winner).length<=15) unlock('fast');
+    }
+    if(G.mode==='online') unlock('online');
+  }
+  ov.classList.add('active');
+}
+
+// ---------- replay ----------
+function replayStep(d){
+  G.replayIdx=clamp(G.replayIdx+d,0,G.history.length);
+  G.board=newBoard(G.n);
+  for(let i=0;i<G.replayIdx;i++){ const h=G.history[i]; G.board[h.r][h.c]=h.player; }
+  $('replayInfo').textContent='Jugada '+G.replayIdx;
+  draw();
+}
+function exportGame(){
+  const txt = G.history.map((h,i)=>`${i+1}. ${h.player===P1?'M':'C'} ${coord(h.r,h.c)}`).join('  ');
+  navigator.clipboard?.writeText(txt).then(()=>toast('📋 Partida copiada al portapapeles'),()=>toast('No se pudo copiar'));
+}
+function coord(r,c){ return String.fromCharCode(65+c)+(G.n-r); }
+
+// ============================================================================
+//  UNDO
+// ============================================================================
+function undo(){
+  if(!G||G.over||G.online||G.demo) return;
+  if(!G.history.length) return;
+  // en vs IA deshacemos 2 (la del jugador y la de la IA)
+  const steps = (G.mode==='ai')?2:1;
+  for(let i=0;i<steps && G.history.length;i++){ const h=G.history.pop(); G.board[h.r][h.c]=EMPTY; }
+  G.turn = (G.mode==='ai')?P1:(G.history.length%2? P2:P1);
+  G.over=false; G.heat=null; updateHUD(); checkThreats(); draw(); startTimer();
+}
+
+// ============================================================================
+//  RENDER  (canvas)
+// ============================================================================
+function updateHUD(){
+  const pill=$('turnPill');
+  if(G.mode==='online'){ pill.textContent = G.turn===G.myColor?'TU TURNO':'TURNO DEL RIVAL'; }
+  else if(G.mode==='ai'){ pill.textContent = G.turn===P1?'TU TURNO':'TURNO DE LA IA'; }
+  else pill.textContent = 'TURNO: '+(G.turn===P1?'MORADO':'CIAN');
+  pill.className='turn-pill '+(G.turn===P1?'p1':'p2');
+  const p1n=G.board.flat().filter(v=>v===P1).length, p2n=G.board.flat().filter(v=>v===P2).length;
+  $('score').textContent=`${p1n} — ${p2n}`;
+}
+
+function draw(){
+  if(!G) return;
+  const n=G.n, px=CELL*n;
+  ctx.clearRect(0,0,px,px);
+  // fondo
+  ctx.fillStyle='#0a0018'; ctx.fillRect(0,0,px,px);
+  // mapa de calor (solo en turno de la IA en vs IA, o siempre si demo)
+  if(settings.heatmap && G.heatLive){ drawHeat(G.heatLive, n); }
+  // rejilla
+  ctx.strokeStyle='#2a0050'; ctx.lineWidth=1;
+  for(let i=0;i<n;i++){
+    ctx.beginPath(); ctx.moveTo(CELL/2,CELL/2+i*CELL); ctx.lineTo(px-CELL/2,CELL/2+i*CELL); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(CELL/2+i*CELL,CELL/2); ctx.lineTo(CELL/2+i*CELL,px-CELL/2); ctx.stroke();
+  }
+  // puntos guía (hoshi) para 15x15
+  if(n===15){ [[3,3],[3,11],[11,3],[11,11],[7,7]].forEach(([r,c])=>dot(r,c)); }
+  // pista
+  if(G.hintCell){ const {r,c}=G.hintCell; ctx.strokeStyle='#ffdd00'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(CELL/2+c*CELL,CELL/2+r*CELL,CELL*0.42,0,7); ctx.stroke(); }
+  // fichas
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++) if(G.board[r][c]) stone(r,c,G.board[r][c]);
+  // última jugada rival
+  if(settings.lastMove && G.history.length){ const h=G.history[G.history.length-1];
+    ctx.strokeStyle='#ffffff'; ctx.lineWidth=2; ctx.beginPath();
+    ctx.arc(CELL/2+h.c*CELL,CELL/2+h.r*CELL,CELL*0.18,0,7); ctx.stroke(); }
+  // línea ganadora
+  if(G.winLine){ drawWinLine(G.winLine); }
+}
+function dot(r,c){ ctx.fillStyle='#3a0060'; ctx.beginPath(); ctx.arc(CELL/2+c*CELL,CELL/2+r*CELL,3,0,7); ctx.fill(); }
+function stone(r,c,p){
+  const x=CELL/2+c*CELL, y=CELL/2+r*CELL, rad=CELL*0.40;
+  ctx.save();
+  ctx.shadowColor=COLORS[p]; ctx.shadowBlur=14;
+  const g=ctx.createRadialGradient(x-rad*0.3,y-rad*0.3,rad*0.1,x,y,rad);
+  g.addColorStop(0,'#ffffff'); g.addColorStop(0.3,COLORS[p]); g.addColorStop(1, p===P1?'#5a0099':'#0077aa');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,rad,0,7); ctx.fill();
+  ctx.restore();
+}
+function drawHeat(heat,n){
+  if(!heat) return;
+  for(const k in heat.map){
+    const [r,c]=k.split('_').map(Number); const v=heat.map[k]/heat.max;
+    if(v<=0) continue;
+    ctx.fillStyle=`rgba(255,${Math.round(60+150*(1-v))},0,${0.10+0.40*v})`;
+    ctx.fillRect(c*CELL+2, r*CELL+2, CELL-4, CELL-4);
+  }
+}
+function drawWinLine(line){
+  const a=line[0], b=line[line.length-1];
+  ctx.save(); ctx.strokeStyle='#ffffff'; ctx.lineWidth=4; ctx.shadowColor='#fff'; ctx.shadowBlur=20;
+  ctx.beginPath(); ctx.moveTo(CELL/2+a[1]*CELL,CELL/2+a[0]*CELL); ctx.lineTo(CELL/2+b[1]*CELL,CELL/2+b[0]*CELL); ctx.stroke();
+  ctx.restore();
+}
+
+// mostrar heatmap en vivo cuando le toca a la IA (en vs IA / demo)
+function refreshLiveHeat(){
+  if(!G||G.over){ if(G)G.heatLive=null; return; }
+  const aiTurn = (G.mode==='ai'&&G.turn===P2) || G.demo;
+  if(settings.heatmap && aiTurn){ G.heatLive=buildHeat(G.board, G.turn); }
+  else G.heatLive=null;
+}
+
+// ============================================================================
+//  EFECTOS  (audio + partículas)
+// ============================================================================
+let actx=null;
+function playSound(type){
+  if(!settings.audio) return;
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    const o=actx.createOscillator(), g=actx.createGain();
+    o.connect(g); g.connect(actx.destination);
+    const t=actx.currentTime;
+    if(type==='place'){ o.type='triangle'; o.frequency.setValueAtTime(420,t); o.frequency.exponentialRampToValueAtTime(620,t+0.08); g.gain.setValueAtTime(0.12,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.12); o.start(t); o.stop(t+0.13); }
+    else if(type==='win'){ const f=[523,659,784,1047]; f.forEach((fr,i)=>{ const oo=actx.createOscillator(),gg=actx.createGain(); oo.connect(gg);gg.connect(actx.destination); oo.type='square'; oo.frequency.value=fr; gg.gain.setValueAtTime(0.0001,t+i*0.1); gg.gain.exponentialRampToValueAtTime(0.14,t+i*0.1+0.02); gg.gain.exponentialRampToValueAtTime(0.001,t+i*0.1+0.18); oo.start(t+i*0.1); oo.stop(t+i*0.1+0.2); }); }
+    else if(type==='draw'){ o.type='sine'; o.frequency.setValueAtTime(300,t); o.frequency.linearRampToValueAtTime(160,t+0.4); g.gain.setValueAtTime(0.1,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.45); o.start(t); o.stop(t+0.45); }
+  }catch(e){}
+}
+
+let particles=[];
+function resizeFx(){ fxc.width=window.innerWidth; fxc.height=window.innerHeight; }
+function confetti(line){
+  const rect=$('board').getBoundingClientRect();
+  const cx2=rect.left+rect.width/2, cy2=rect.top+rect.height/2;
+  for(let i=0;i<140;i++){
+    particles.push({ x:cx2, y:cy2, vx:(Math.random()-0.5)*12, vy:(Math.random()-0.5)*12-3,
+      life:1, color:['#cc44ff','#33e6ff','#ffffff','#ff66ff'][i%4], size:Math.random()*4+2 });
+  }
+  if(particles.length) requestAnimationFrame(fxLoop);
+}
+function spawnRipple(r,c,p){
+  const rect=$('board').getBoundingClientRect();
+  const scale=rect.width/$('board').width;
+  const x=rect.left+(CELL/2+c*CELL)*scale, y=rect.top+(CELL/2+r*CELL)*scale;
+  for(let i=0;i<8;i++){ const a=i/8*Math.PI*2; particles.push({x,y,vx:Math.cos(a)*3,vy:Math.sin(a)*3,life:0.6,color:COLORS[p],size:3}); }
+  requestAnimationFrame(fxLoop);
+}
+function fxLoop(){
+  fxx.clearRect(0,0,fxc.width,fxc.height);
+  particles=particles.filter(p=>p.life>0);
+  for(const p of particles){ p.x+=p.vx; p.y+=p.vy; p.vy+=0.25; p.life-=0.015;
+    fxx.globalAlpha=Math.max(0,p.life); fxx.fillStyle=p.color; fxx.fillRect(p.x,p.y,p.size,p.size); }
+  fxx.globalAlpha=1;
+  if(particles.length) requestAnimationFrame(fxLoop);
+}
+
+let toastT;
+function toast(msg){
+  let el=$('toast');
+  if(!el){ el=document.createElement('div'); el.id='toast';
+    el.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#150028;border:1px solid #cc44ff;color:#cc44ff;padding:10px 22px;border-radius:30px;z-index:99;box-shadow:0 0 20px #cc44ff66;font-family:Courier New;letter-spacing:1px;transition:.3s';
+    document.body.appendChild(el); }
+  el.textContent=msg; el.style.opacity='1';
+  clearTimeout(toastT); toastT=setTimeout(()=>el.style.opacity='0',2200);
+}
+
+// ============================================================================
+//  ONLINE  (PeerJS / WebRTC)
+// ============================================================================
+let peer=null, conn=null;
+function randCode(){ const ch='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s=''; for(let i=0;i<4;i++) s+=ch[Math.floor(Math.random()*ch.length)]; return s; }
+
+function hostGame(){
+  if(typeof Peer==='undefined'){ toast('PeerJS no cargó (sin internet).'); return; }
+  const code=randCode();
+  $('hostInfo').classList.remove('hidden');
+  $('roomCode').textContent=code;
+  const base=location.href.split('#')[0];
+  $('roomLink').value=base+'#room='+code;
+  peer=new Peer('c5x'+code);
+  peer.on('error',e=>{ $('hostStatus').textContent='Error: '+e.type; });
+  peer.on('connection', c=>{ conn=c; setupConn(true); });
+}
+function joinGame(){
+  if(typeof Peer==='undefined'){ toast('PeerJS no cargó (sin internet).'); return; }
+  const code=($('joinCode').value||'').toUpperCase().trim();
+  if(code.length<4){ $('joinStatus').textContent='Código inválido.'; return; }
+  $('joinStatus').textContent='Conectando…';
+  peer=new Peer();
+  peer.on('open',()=>{ conn=peer.connect('c5x'+code); setupConn(false); });
+  peer.on('error',e=>{ $('joinStatus').textContent='Error: '+e.type; });
+}
+function setupConn(isHost){
+  conn.on('open',()=>{
+    if(isHost){ $('hostStatus').textContent='¡Rival conectado! Empezando…'; }
+    else { $('joinStatus').textContent='¡Conectado!'; }
+    // host es P1, invitado P2
+    sendData({t:'hello', name:settings.name});
+    startOnline(isHost?P1:P2);
+  });
+  conn.on('data', onData);
+  conn.on('close',()=>{ if(G&&G.online){ toast('El rival se desconectó.'); } });
+}
+function startOnline(myColor){
+  startGame('online');
+  G.online=true; G.myColor=myColor;
+  $('aiPanel').classList.add('hidden');
+  $('chatPanel').classList.remove('hidden');
+  $('chat').innerHTML='<div class="sys">— Conectado por WebRTC —</div>';
+  unlock('online');
+  updateHUD();
+}
+function onData(d){
+  if(d.t==='move'){ if(G&&!G.over) place(d.r,d.c,G.turn); }
+  else if(d.t==='chat'){ addChat('them', d.name||'Rival', d.msg); }
+  else if(d.t==='hello'){ G&&(G.rivalName=d.name); addChat('sys','', (d.name||'Rival')+' se unió'); }
+  else if(d.t==='restart'){ resetBoardKeepMode(); }
+}
+function sendData(d){ try{ conn&&conn.open&&conn.send(d); }catch(e){} }
+function sendChat(){
+  const inp=$('chatInput'), msg=inp.value.trim(); if(!msg) return;
+  addChat('me', settings.name, msg); sendData({t:'chat', name:settings.name, msg}); inp.value='';
+}
+function addChat(cls,name,msg){
+  const c=$('chat'); const d=document.createElement('div'); d.className=cls;
+  d.textContent = cls==='sys'? msg : (name+': '+msg); c.appendChild(d); c.scrollTop=c.scrollHeight;
+}
+function copyLink(){ const i=$('roomLink'); i.select(); navigator.clipboard?.writeText(i.value); toast('🔗 Link copiado'); }
+function leaveOnline(){ try{conn&&conn.close(); peer&&peer.destroy();}catch(e){} conn=null; peer=null; }
+
+// ============================================================================
+//  TECLADO / RESIZE / INTRO
+// ============================================================================
+document.addEventListener('keydown', e=>{
+  if(!G || !$('game').classList.contains('active')) {
+    if(e.key==='Escape') show('menu'); return;
+  }
+  if(e.key==='z'||e.key==='Z') undo();
+  else if(e.key==='h'||e.key==='H') hint();
+  else if(e.key==='r'||e.key==='R') restart();
+  else if(e.key==='Escape') quitToMenu();
+});
+function resize(){ resizeFx(); }
+window.addEventListener('resize', ()=>{ resizeFx(); if(G&&!G.over) draw(); });
+
+// intro animada
+function runIntro(){
+  const t=$('introTitle'), s=$('introSub');
+  t.style.transition='opacity 1s, letter-spacing 1s'; s.style.transition='opacity 1s';
+  setTimeout(()=>{ t.style.opacity='1'; t.style.letterSpacing='14px'; },200);
+  setTimeout(()=>{ s.style.opacity='1'; },900);
+  setTimeout(()=>{ show('menu'); }, 2300);
+}
+
+// ---- override place flow to refresh live heat after turn switches ----
+const _place = place;
+place = function(r,c,player){ _place(r,c,player); refreshLiveHeat(); if(G&&!G.over) draw(); };
+
+// ============================================================================
+//  INICIO
+// ============================================================================
+window.addEventListener('load', ()=>{
+  resizeFx();
+  loadPrefs();
+  // ¿link con #room=CODE? -> ir directo a unirse
+  const m=location.hash.match(/room=([A-Z0-9]+)/i);
+  if(m){ runIntro(); setTimeout(()=>{ show('online'); $('joinCode').value=m[1].toUpperCase(); toast('Código detectado: pulsa "Unirse"'); },2400); }
+  else runIntro();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>PING PONG</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #06000f;
+    color: #cc44ff;
+    font-family: 'Courier New', monospace;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  /* MENU */
+  #menu { text-align: center; }
+  #menu h1 {
+    font-size: 4em;
+    color: #cc44ff;
+    text-shadow: 0 0 30px #cc44ff, 0 0 60px #8800ff;
+    margin-bottom: 8px;
+    letter-spacing: 10px;
+  }
+  #menu p { color: #7722aa; margin-bottom: 35px; font-size: 1em; }
+  .diff-btn {
+    display: block;
+    width: 220px;
+    margin: 10px auto;
+    padding: 14px 0;
+    background: transparent;
+    border: 2px solid #cc44ff;
+    color: #cc44ff;
+    font-size: 1.1em;
+    font-family: 'Courier New', monospace;
+    cursor: pointer;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    transition: all 0.25s;
+    position: relative;
+    overflow: hidden;
+  }
+  .diff-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: #cc44ff;
+    transform: translateX(-100%);
+    transition: transform 0.25s;
+    z-index: -1;
+  }
+  .diff-btn:hover { color: #06000f; box-shadow: 0 0 20px #cc44ff; }
+  .diff-btn:hover::before { transform: translateX(0); }
+  .diff-btn.easy   { border-color: #44ff88; color: #44ff88; }
+  .diff-btn.easy::before   { background: #44ff88; }
+  .diff-btn.medium { border-color: #ffdd00; color: #ffdd00; }
+  .diff-btn.medium::before { background: #ffdd00; }
+  .diff-btn.hard   { border-color: #ff6600; color: #ff6600; }
+  .diff-btn.hard::before   { background: #ff6600; }
+  .diff-btn.insane { border-color: #ff2255; color: #ff2255; }
+  .diff-btn.insane::before { background: #ff2255; }
+  .diff-btn.easy:hover   { color: #06000f; box-shadow: 0 0 20px #44ff88; }
+  .diff-btn.medium:hover { color: #06000f; box-shadow: 0 0 20px #ffdd00; }
+  .diff-btn.hard:hover   { color: #06000f; box-shadow: 0 0 20px #ff6600; }
+  .diff-btn.insane:hover { color: #06000f; box-shadow: 0 0 20px #ff2255; }
+  #menu .controls-hint {
+    margin-top: 30px;
+    color: #55225577;
+    font-size: 0.8em;
+  }
+
+  /* GAME */
+  #game { display: none; flex-direction: column; align-items: center; }
+  #hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 800px;
+    padding: 8px 5px;
+  }
+  .score-box {
+    font-size: 2em;
+    text-shadow: 0 0 10px #cc44ff;
+    min-width: 160px;
+  }
+  #diff-label {
+    font-size: 0.9em;
+    letter-spacing: 3px;
+    padding: 4px 14px;
+    border: 1px solid currentColor;
+  }
+  #diff-label.easy   { color: #44ff88; border-color: #44ff88; text-shadow: 0 0 8px #44ff88; }
+  #diff-label.medium { color: #ffdd00; border-color: #ffdd00; text-shadow: 0 0 8px #ffdd00; }
+  #diff-label.hard   { color: #ff6600; border-color: #ff6600; text-shadow: 0 0 8px #ff6600; }
+  #diff-label.insane { color: #ff2255; border-color: #ff2255; text-shadow: 0 0 8px #ff2255; }
+
+  canvas {
+    border: 1px solid #3a0060;
+    box-shadow: 0 0 40px #3a006088, 0 0 80px #1a003044;
+    display: block;
+  }
+  #pu-bar {
+    width: 800px;
+    min-height: 28px;
+    margin-top: 8px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .pu-tag {
+    padding: 3px 10px;
+    font-size: 0.75em;
+    border: 1px solid currentColor;
+    border-radius: 20px;
+    animation: pufade 0.3s ease;
+  }
+  @keyframes pufade { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: scale(1); } }
+  #back-btn {
+    margin-top: 14px;
+    padding: 8px 22px;
+    background: transparent;
+    border: 1px solid #3a0060;
+    color: #55225577;
+    font-family: 'Courier New', monospace;
+    font-size: 0.85em;
+    cursor: pointer;
+    letter-spacing: 2px;
+    transition: all 0.2s;
+  }
+  #back-btn:hover { border-color: #cc44ff; color: #cc44ff; }
+</style>
+</head>
+<body>
+
+<div id="menu">
+  <h1>PING PONG</h1>
+  <p>Llega primero a 10 puntos &bull; ¡recoge los power-ups!</p>
+  <button class="diff-btn easy"   onclick="startGame('easy')">Fácil</button>
+  <button class="diff-btn medium" onclick="startGame('medium')">Mediano</button>
+  <button class="diff-btn hard"   onclick="startGame('hard')">Difícil</button>
+  <button class="diff-btn insane" onclick="startGame('insane')">Insano</button>
+  <p class="controls-hint">↑ ↓ &nbsp;o&nbsp; W S &nbsp;para mover</p>
+</div>
+
+<div id="game">
+  <div id="hud">
+    <div class="score-box" id="p-score" style="text-align:left">TÚ &nbsp; 0</div>
+    <div id="diff-label">—</div>
+    <div class="score-box" id="b-score" style="text-align:right">0 &nbsp; BOT</div>
+  </div>
+  <canvas id="c" width="800" height="500"></canvas>
+  <div id="pu-bar"></div>
+  <button id="back-btn" onclick="toMenu()">MENÚ PRINCIPAL</button>
+</div>
+
+<script>
+// ─── canvas ───────────────────────────────────────────────────────────────
+const canvas = document.getElementById('c');
+const cx     = canvas.getContext('2d');
+const W = 800, H = 500;
+
+// ─── difficulty config ────────────────────────────────────────────────────
+const DIFF = {
+  easy:   { speed: 2.8, zone: 0.35, noise: 40, label: 'FÁCIL',   cls: 'easy'   },
+  medium: { speed: 4.2, zone: 0.55, noise: 18, label: 'MEDIANO', cls: 'medium' },
+  hard:   { speed: 6.5, zone: 0.75, noise:  6, label: 'DIFÍCIL', cls: 'hard'   },
+  insane: { speed: 9.5, zone: 1.00, noise:  2, label: 'INSANO',  cls: 'insane' },
+};
+
+// ─── power-up catalogue ───────────────────────────────────────────────────
+const PU_TYPES = [
+  { id:'speedUp',   icon:'⚡', label:'SPEED+',      color:'#ffff33', dur:5000 },
+  { id:'slowDown',  icon:'🌀', label:'SPEED−',      color:'#33ffff', dur:5500 },
+  { id:'bigMe',     icon:'📐', label:'PALETA+',     color:'#ff88ff', dur:7000 },
+  { id:'shrinkBot', icon:'🎯', label:'BOT−',        color:'#ff4444', dur:6000 },
+  { id:'bigBall',   icon:'🔮', label:'BOLA GRANDE', color:'#ff9900', dur:5000 },
+  { id:'ghost',     icon:'👻', label:'BOLA RÁPIDA', color:'#aaffaa', dur:4000 },
+];
+
+// ─── game state ───────────────────────────────────────────────────────────
+let state = {};   // filled on startGame
+let keys  = {};
+let animId;
+let running = false;
+let diff;
+
+// ─── helpers ──────────────────────────────────────────────────────────────
+const rand  = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+function newBall(towardsBot) {
+  const spd = 5 + state.rally * 0.18;
+  const ang = rand(-40, 40) * Math.PI / 180;
+  const dir = towardsBot ? 1 : -1;
+  return { x: W/2, y: H/2, r: 8, vx: Math.cos(ang)*spd*dir, vy: Math.sin(ang)*spd };
+}
+
+function resetRound(towardsBot) {
+  state.ball     = newBall(towardsBot);
+  state.pPaddleH = 90;
+  state.bPaddleH = 90;
+  state.effects  = {};
+  state.pups     = [];
+  state.puTimer  = rand(6000, 10000);
+  renderPuBar();
+}
+
+// ─── start ────────────────────────────────────────────────────────────────
+function startGame(d) {
+  diff = d;
+  const cfg = DIFF[d];
+
+  document.getElementById('menu').style.display  = 'none';
+  document.getElementById('game').style.display  = 'flex';
+  document.getElementById('diff-label').textContent = cfg.label;
+  document.getElementById('diff-label').className   = cfg.cls;
+
+  state = {
+    pScore: 0, bScore: 0,
+    pY: H/2 - 45, bY: H/2 - 45,
+    pPaddleH: 90, bPaddleH: 90,
+    paddleW: 12,
+    ball: null,
+    pups: [],
+    effects: {},
+    puTimer: rand(7000, 11000),
+    rally: 0,
+    over: false,
+    flash: 0,
+  };
+  resetRound(Math.random() > 0.5);
+  updateScoreUI();
+  running = true;
+  cancelAnimationFrame(animId);
+  requestAnimationFrame(loop);
+}
+
+function toMenu() {
+  running = false;
+  cancelAnimationFrame(animId);
+  document.getElementById('game').style.display = 'none';
+  document.getElementById('menu').style.display  = 'block';
+}
+
+// ─── main loop ────────────────────────────────────────────────────────────
+let prev = 0;
+function loop(ts) {
+  const dt = Math.min(ts - prev, 50);
+  prev = ts;
+  if (!running) return;
+  update(dt);
+  draw();
+  animId = requestAnimationFrame(loop);
+}
+
+// ─── update ───────────────────────────────────────────────────────────────
+function update(dt) {
+  if (state.over) return;
+
+  const s   = state;
+  const cfg = DIFF[diff];
+
+  // ── player movement ──
+  const pSpeed = 7;
+  if (keys.ArrowUp   || keys.w || keys.W) s.pY -= pSpeed;
+  if (keys.ArrowDown || keys.s || keys.S) s.pY += pSpeed;
+  s.pY = clamp(s.pY, 0, H - s.pPaddleH);
+
+  // ── bot AI ──
+  const bCenter  = s.bY + s.bPaddleH / 2;
+  const inZone   = s.ball.x > W * (1 - cfg.zone);
+  if (inZone) {
+    const noise  = (Math.random() - 0.5) * cfg.noise;
+    const target = s.ball.y + noise;
+    const delta  = target - bCenter;
+    if (Math.abs(delta) > 2) {
+      s.bY += Math.sign(delta) * Math.min(cfg.speed, Math.abs(delta));
+    }
+  }
+  s.bY = clamp(s.bY, 0, H - s.bPaddleH);
+
+  // ── ball ──
+  const b = s.ball;
+  b.x += b.vx;
+  b.y += b.vy;
+
+  // wall bounce
+  if (b.y - b.r <= 0)  { b.y = b.r;      b.vy =  Math.abs(b.vy); s.flash = 4; }
+  if (b.y + b.r >= H)  { b.y = H - b.r;  b.vy = -Math.abs(b.vy); s.flash = 4; }
+
+  // player paddle (x=25)
+  const PX = 25;
+  if (b.vx < 0 && b.x - b.r <= PX + s.paddleW && b.x - b.r >= PX - 2
+      && b.y >= s.pY && b.y <= s.pY + s.pPaddleH) {
+    b.x = PX + s.paddleW + b.r;
+    reflectBall(b, s.pY, s.pPaddleH, 1);
+    s.rally++;
+    s.flash = 8;
+  }
+
+  // bot paddle (x = W-25-paddleW)
+  const BX = W - 25 - s.paddleW;
+  if (b.vx > 0 && b.x + b.r >= BX && b.x + b.r <= BX + s.paddleW + 2
+      && b.y >= s.bY && b.y <= s.bY + s.bPaddleH) {
+    b.x = BX - b.r;
+    reflectBall(b, s.bY, s.bPaddleH, -1);
+    s.rally++;
+    s.flash = 8;
+  }
+
+  // scoring
+  if (b.x - b.r < 0) {
+    s.bScore++;
+    updateScoreUI();
+    if (s.bScore >= 10) { endGame(false); return; }
+    resetRound(false);
+    s.rally = 0;
+    return;
+  }
+  if (b.x + b.r > W) {
+    s.pScore++;
+    updateScoreUI();
+    if (s.pScore >= 10) { endGame(true); return; }
+    resetRound(true);
+    s.rally = 0;
+    return;
+  }
+
+  // ── power-ups ──
+  s.puTimer -= dt;
+  if (s.puTimer <= 0 && s.pups.length < 3) {
+    spawnPU();
+    s.puTimer = rand(7000, 12000);
+  }
+
+  const now = performance.now();
+  for (let i = s.pups.length - 1; i >= 0; i--) {
+    const pu = s.pups[i];
+    const dx = b.x - pu.x, dy = b.y - pu.y;
+    if (dx*dx + dy*dy < (b.r + pu.r) * (b.r + pu.r)) {
+      collectPU(pu, now);
+      s.pups.splice(i, 1);
+    }
+  }
+
+  // expire effects
+  for (const [id, eff] of Object.entries(s.effects)) {
+    if (now > eff.expiry) {
+      expireEffect(id);
+      delete s.effects[id];
+      renderPuBar();
+    }
+  }
+
+  if (s.flash > 0) s.flash--;
+}
+
+function reflectBall(b, paddleY, paddleH, dirX) {
+  const rel   = (b.y - paddleY) / paddleH - 0.5;  // -0.5..0.5
+  const angle = rel * 70 * Math.PI / 180;
+  const spd   = Math.min(Math.sqrt(b.vx*b.vx + b.vy*b.vy) * 1.04, 18);
+  b.vx = Math.cos(angle) * spd * dirX;
+  b.vy = Math.sin(angle) * spd;
+}
+
+// ─── power-ups ────────────────────────────────────────────────────────────
+function spawnPU() {
+  const type = PU_TYPES[Math.floor(Math.random() * PU_TYPES.length)];
+  state.pups.push({
+    x: rand(180, 620), y: rand(40, H - 40),
+    r: 16, type, phase: Math.random() * Math.PI * 2,
+  });
+}
+
+function collectPU(pu, now) {
+  const id  = pu.type.id;
+  const dur = pu.type.dur;
+
+  // cancel old instance
+  if (state.effects[id]) expireEffect(id);
+  state.effects[id] = { expiry: now + dur, type: pu.type };
+
+  const b = state.ball;
+  switch(id) {
+    case 'speedUp':
+      scaleVel(b, 1.55); break;
+    case 'slowDown':
+      scaleVel(b, 0.58); break;
+    case 'bigMe':
+      state.pPaddleH = 160; break;
+    case 'shrinkBot':
+      state.bPaddleH = 45;  break;
+    case 'bigBall':
+      b.r = 20; break;
+    case 'ghost':
+      scaleVel(b, 1.3); break;
+  }
+  renderPuBar();
+}
+
+function expireEffect(id) {
+  const b = state.ball;
+  switch(id) {
+    case 'speedUp':
+    case 'slowDown':
+    case 'ghost':
+      normalizeVel(b, 6 + state.rally * 0.15); break;
+    case 'bigMe':
+      state.pPaddleH = 90; break;
+    case 'shrinkBot':
+      state.bPaddleH = 90; break;
+    case 'bigBall':
+      b.r = 8; break;
+  }
+}
+
+function scaleVel(b, f) {
+  b.vx *= f; b.vy *= f;
+}
+function normalizeVel(b, target) {
+  const spd = Math.sqrt(b.vx*b.vx + b.vy*b.vy);
+  if (spd === 0) return;
+  b.vx = b.vx/spd * target;
+  b.vy = b.vy/spd * target;
+}
+
+function renderPuBar() {
+  const bar = document.getElementById('pu-bar');
+  bar.innerHTML = '';
+  const now = performance.now();
+  for (const [id, eff] of Object.entries(state.effects)) {
+    const rem = ((eff.expiry - now) / 1000).toFixed(1);
+    const tag = document.createElement('span');
+    tag.className = 'pu-tag';
+    tag.style.color       = eff.type.color;
+    tag.style.borderColor = eff.type.color;
+    tag.textContent = eff.type.icon + ' ' + eff.type.label + ' ' + rem + 's';
+    bar.appendChild(tag);
+  }
+}
+
+// ─── score UI ─────────────────────────────────────────────────────────────
+function updateScoreUI() {
+  document.getElementById('p-score').textContent = 'TÚ  ' + state.pScore;
+  document.getElementById('b-score').textContent = state.bScore + '  BOT';
+}
+
+// ─── end ──────────────────────────────────────────────────────────────────
+function endGame(playerWon) {
+  state.over = true;
+
+  // overlay
+  cx.fillStyle = 'rgba(6,0,15,0.82)';
+  cx.fillRect(0, 0, W, H);
+
+  if (playerWon) {
+    cx.shadowBlur = 40;
+    cx.shadowColor = '#cc44ff';
+    cx.fillStyle = '#cc44ff';
+    cx.font = 'bold 64px Courier New';
+    cx.textAlign = 'center';
+    cx.fillText('¡GANASTE!', W/2, H/2 - 30);
+    cx.font = '22px Courier New';
+    cx.shadowBlur = 0;
+    cx.fillText(state.pScore + '  −  ' + state.bScore, W/2, H/2 + 20);
+  } else {
+    cx.shadowBlur = 40;
+    cx.shadowColor = '#ff2255';
+    cx.fillStyle = '#ff2255';
+    cx.font = 'bold 64px Courier New';
+    cx.textAlign = 'center';
+    cx.fillText('PERDISTE', W/2, H/2 - 30);
+    cx.font = '22px Courier New';
+    cx.shadowBlur = 0;
+    cx.fillStyle = '#cc44ff';
+    cx.fillText(state.pScore + '  −  ' + state.bScore, W/2, H/2 + 20);
+  }
+
+  cx.font = '15px Courier New';
+  cx.fillStyle = '#7722aa';
+  cx.fillText('Haz clic en MENÚ PRINCIPAL para jugar de nuevo', W/2, H/2 + 65);
+  cx.textAlign = 'left';
+}
+
+// ─── draw ─────────────────────────────────────────────────────────────────
+function draw() {
+  const s  = state;
+  const b  = s.ball;
+  const now = performance.now();
+
+  // bg
+  cx.fillStyle = s.flash > 0 ? '#0e0020' : '#06000f';
+  cx.fillRect(0, 0, W, H);
+
+  // center line
+  cx.setLineDash([8, 12]);
+  cx.strokeStyle = 'rgba(120,0,200,0.25)';
+  cx.lineWidth = 2;
+  cx.beginPath(); cx.moveTo(W/2, 0); cx.lineTo(W/2, H); cx.stroke();
+  cx.setLineDash([]);
+
+  // goal zones glow
+  const gz = cx.createLinearGradient(0, 0, 60, 0);
+  gz.addColorStop(0, 'rgba(200,0,80,0.12)');
+  gz.addColorStop(1, 'transparent');
+  cx.fillStyle = gz;
+  cx.fillRect(0, 0, 60, H);
+  const gz2 = cx.createLinearGradient(W, 0, W-60, 0);
+  gz2.addColorStop(0, 'rgba(200,0,80,0.12)');
+  gz2.addColorStop(1, 'transparent');
+  cx.fillStyle = gz2;
+  cx.fillRect(W-60, 0, 60, H);
+
+  // player paddle
+  const pCol = s.effects.bigMe ? '#ff88ff' : '#cc44ff';
+  drawPaddle(25, s.pY, s.paddleW, s.pPaddleH, pCol);
+
+  // bot paddle
+  const bCol = s.effects.shrinkBot ? '#ff4444' : '#8822cc';
+  drawPaddle(W - 25 - s.paddleW, s.bY, s.paddleW, s.bPaddleH, bCol);
+
+  // power-ups on field
+  for (const pu of s.pups) {
+    pu.phase += 0.04;
+    const scale = 1 + Math.sin(pu.phase) * 0.18;
+    cx.save();
+    cx.translate(pu.x, pu.y);
+    cx.scale(scale, scale);
+    cx.shadowBlur  = 22;
+    cx.shadowColor = pu.type.color;
+    cx.beginPath();
+    cx.arc(0, 0, pu.r, 0, Math.PI*2);
+    cx.fillStyle = pu.type.color + '33';
+    cx.fill();
+    cx.strokeStyle = pu.type.color;
+    cx.lineWidth = 2;
+    cx.stroke();
+    cx.shadowBlur = 0;
+    cx.font = '14px sans-serif';
+    cx.textAlign = 'center';
+    cx.textBaseline = 'middle';
+    cx.fillStyle = '#fff';
+    cx.fillText(pu.type.icon, 0, 0);
+    cx.restore();
+    cx.textBaseline = 'alphabetic';
+    cx.textAlign = 'left';
+  }
+
+  // ball
+  const ballGlow = s.effects.bigBall ? '#ff9900' : s.effects.ghost ? '#aaffaa' : '#ffffff';
+  cx.shadowBlur  = 25;
+  cx.shadowColor = ballGlow;
+  cx.fillStyle   = ballGlow;
+  cx.beginPath();
+  cx.arc(b.x, b.y, b.r, 0, Math.PI*2);
+  cx.fill();
+  // ball trail
+  cx.shadowBlur  = 8;
+  cx.fillStyle   = ballGlow + '55';
+  cx.beginPath();
+  cx.arc(b.x - b.vx*1.5, b.y - b.vy*1.5, b.r*0.7, 0, Math.PI*2);
+  cx.fill();
+  cx.shadowBlur = 0;
+
+  // effect timers on HUD (bottom left)
+  let hy = H - 12;
+  cx.font = '11px Courier New';
+  for (const [id, eff] of Object.entries(s.effects)) {
+    const rem = ((eff.expiry - now) / 1000).toFixed(1);
+    const bar = Math.max(0, (eff.expiry - now) / eff.type.dur);
+    cx.fillStyle = eff.type.color + 'aa';
+    cx.fillRect(8, hy - 10, 90 * bar, 8);
+    cx.fillStyle = eff.type.color;
+    cx.fillText(eff.type.icon + ' ' + rem + 's', 8, hy);
+    hy -= 20;
+  }
+
+  // rally counter top-center
+  if (s.rally > 2) {
+    cx.fillStyle = 'rgba(150,0,255,0.35)';
+    cx.font = '12px Courier New';
+    cx.textAlign = 'center';
+    cx.fillText('rally ' + s.rally, W/2, 18);
+    cx.textAlign = 'left';
+  }
+}
+
+function drawPaddle(x, y, w, h, color) {
+  cx.shadowBlur  = 18;
+  cx.shadowColor = color;
+  const grad = cx.createLinearGradient(x, y, x+w, y);
+  grad.addColorStop(0, color);
+  grad.addColorStop(1, color + '88');
+  cx.fillStyle = grad;
+  cx.beginPath();
+  cx.roundRect(x, y, w, h, 4);
+  cx.fill();
+  cx.shadowBlur = 0;
+}
+
+// ─── keyboard ─────────────────────────────────────────────────────────────
+window.addEventListener('keydown', e => {
+  keys[e.key] = true;
+  if (['ArrowUp','ArrowDown',' '].includes(e.key)) e.preventDefault();
+});
+window.addEventListener('keyup', e => { keys[e.key] = false; });
+</script>
+</body>
+</html>
