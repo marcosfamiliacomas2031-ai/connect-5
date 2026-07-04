@@ -285,6 +285,9 @@
 <canvas id="fx"></canvas>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<!-- Lógica pura del juego (reglas + IA). Debe cargarse ANTES del script principal:
+     expone las funciones como globales y se comparte con las pruebas Vitest/Gherkin. -->
+<script src="connect5.logic.js"></script>
 <script>
 /* ============================================================================
    CONNECT 5 / GOMOKU  —  proyecto de clase de IA
@@ -294,9 +297,8 @@
 // ---------- helpers ----------
 const $ = id => document.getElementById(id);
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
-const EMPTY=0, P1=1, P2=2;          // P1 morado (humano/host), P2 cian (IA/invitado)
+// EMPTY, P1, P2 y DIRS viven en connect5.logic.js (cargado antes que este script).
 const COLORS = {1:'#cc44ff', 2:'#33e6ff'};
-const DIRS = [[0,1],[1,0],[1,1],[1,-1]];   // horizontal, vertical, dos diagonales
 
 // ---------- configuración / preferencias ----------
 const settings = {
@@ -378,8 +380,6 @@ function unlock(id){ const a=getAch(); if(!a[id]){ a[id]=1; localStorage.setItem
 // ============================================================================
 //  ARRANQUE DE PARTIDA
 // ============================================================================
-function newBoard(n){ return Array.from({length:n},()=>new Array(n).fill(EMPTY)); }
-
 function startGame(mode, diff){
   const n = settings.size;
   CELL = Math.floor(Math.min(600, window.innerWidth-40) / (n)) ;
@@ -496,10 +496,10 @@ function place(r,c,player){
   playSound('place');
   spawnRipple(r,c,player);
 
-  const line=checkWin(r,c,player);
+  const line=checkWin(G.board,r,c,player);
   draw();
   if(line){ endGame(player, line); return; }
-  if(isFull()){ endGame(0,null); return; }
+  if(isFull(G.board)){ endGame(0,null); return; }
 
   G.turn = player===P1?P2:P1;
   updateHUD();
@@ -521,195 +521,13 @@ function scheduleAI(){
 }
 
 // ============================================================================
-//  REGLAS: detección de victoria
+//  REGLAS + INTELIGENCIA ARTIFICIAL
+//  Toda la lógica pura (checkWin, isFull, genCandidates, evaluate, moveValue,
+//  winsAt/winsAt2, maxRunAt, orderMoves, minimax, reasonFor, aiMove…) vive en
+//  connect5.logic.js, cargado antes que este script y compartido con las
+//  pruebas Gherkin/Vitest. Aquí solo quedan las piezas ligadas a la interfaz.
 // ============================================================================
-function checkWin(r,c,p){
-  for(const [dr,dc] of DIRS){
-    const cells=[[r,c]];
-    for(const s of [1,-1]){
-      let nr=r+dr*s, nc=c+dc*s;
-      while(nr>=0&&nc>=0&&nr<G.n&&nc<G.n&&G.board[nr][nc]===p){ cells.push([nr,nc]); nr+=dr*s; nc+=dc*s; }
-    }
-    if(cells.length>=5) return cells.slice(0,5);   // primeras 5 que forman la línea
-  }
-  return null;
-}
-function isFull(){ return G.board.every(row=>row.every(v=>v!==EMPTY)); }
 
-// ============================================================================
-//  INTELIGENCIA ARTIFICIAL  (lo importante para la clase)
-//  Estrategia:
-//   1) Generación de candidatos: solo casillas vacías cercanas a fichas ya puestas.
-//   2) Atajos tácticos: si puedo ganar ya -> gano; si el rival gana al siguiente -> bloqueo.
-//   3) Minimax con poda alfa-beta a profundidad = depthByDiff[dificultad].
-//   4) Heurística evaluate(): puntúa ventanas de 5 (ataque y defensa).
-//   La dificultad regula profundidad y "ruido" (probabilidad de jugar subóptimo).
-// ============================================================================
-const DIFF_CFG = {
-  easy:   { depth:1, noise:0.45, label:'FÁCIL'   },
-  medium: { depth:2, noise:0.12, label:'MEDIANO' },
-  hard:   { depth:3, noise:0.0,  label:'DIFÍCIL' },
-  insane: { depth:4, noise:0.0,  label:'INSANO'  },
-};
-// pesos de patrones para la heurística (ventana de 5 sin piezas rivales)
-const W = {1:1, 2:18, 3:160, 4:2200, 5:1000000};
-let aiStats = {nodes:0, prunes:0};
-
-// genera casillas vacías a distancia <=rad de alguna ficha
-function genCandidates(board, rad=2){
-  const n=board.length, seen=new Set(), out=[];
-  let any=false;
-  for(let r=0;r<n;r++)for(let c=0;c<n;c++) if(board[r][c]!==EMPTY){
-    any=true;
-    for(let dr=-rad;dr<=rad;dr++)for(let dc=-rad;dc<=rad;dc++){
-      const nr=r+dr, nc=c+dc;
-      if(nr>=0&&nc>=0&&nr<n&&nc<n&&board[nr][nc]===EMPTY){ const k=nr*n+nc; if(!seen.has(k)){ seen.add(k); out.push({r:nr,c:nc}); } }
-    }
-  }
-  if(!any){ const m=Math.floor(n/2); return [{r:m,c:m}]; }
-  return out;
-}
-
-// heurística global: suma de potencial de P2 menos potencial de P1 (desde la perspectiva 'me')
-function evaluate(board, me){
-  const opp = me===P1?P2:P1;
-  const n=board.length;
-  let score=0;
-  for(let r=0;r<n;r++)for(let c=0;c<n;c++){
-    for(const [dr,dc] of DIRS){
-      const er=r+dr*4, ec=c+dc*4;
-      if(er<0||ec<0||er>=n||ec>=n) continue;        // la ventana de 5 no cabe
-      let cm=0,co=0;
-      for(let k=0;k<5;k++){ const v=board[r+dr*k][c+dc*k]; if(v===me)cm++; else if(v===opp)co++; }
-      if(cm&&co) continue;                            // ventana mixta: no sirve a nadie
-      if(cm) score += W[cm];
-      else if(co) score -= W[co]*1.15;                // defensa pesa un poco más
-    }
-  }
-  return score;
-}
-
-// puntúa una jugada concreta a 1 nivel (para heatmap, pista y orden de candidatos)
-function moveValue(board, r, c, me){
-  const opp=me===P1?P2:P1;
-  board[r][c]=me;  const atk=evaluate(board,me);
-  board[r][c]=opp; const def=evaluate(board,me);     // si el rival jugara aquí, cuánto me duele
-  board[r][c]=EMPTY;
-  return atk + Math.abs(def-evaluate(board,me))*0.0; // atk principal; def aproxima amenazas
-}
-
-// ¿colocar p en (r,c) gana de inmediato?
-function winsAt(board,r,c,p){
-  const n=board.length; board[r][c]=p;
-  let win=false;
-  for(const [dr,dc] of DIRS){
-    let cnt=1;
-    for(const s of[1,-1]){ let nr=r+dr*s,nc=c+dc*s; while(nr>=0&&nc>=0&&nr<n&&nc<n&&board[nr][nc]===p){cnt++;nr+=dr*s;nc+=dc*s;} }
-    if(cnt>=5){win=true;break;}
-  }
-  board[r][c]=EMPTY; return win;
-}
-
-// minimax con poda alfa-beta
-function minimax(board, depth, alpha, beta, me, current){
-  aiStats.nodes++;
-  if(depth===0) return evaluate(board, me);
-  const cands = orderMoves(genCandidates(board,1), board, current).slice(0,10);
-  if(!cands.length) return evaluate(board, me);
-  if(current===me){ // MAX
-    let best=-Infinity;
-    for(const m of cands){
-      board[m.r][m.c]=current;
-      const won=winsAt2(board,m.r,m.c,current);
-      const val = won? 900000 - (4-depth)*1000 : minimax(board,depth-1,alpha,beta,me,me===P1?P2:P1);
-      board[m.r][m.c]=EMPTY;
-      best=Math.max(best,val); alpha=Math.max(alpha,best);
-      if(beta<=alpha){ aiStats.prunes++; break; }
-    }
-    return best;
-  } else { // MIN
-    let best=Infinity;
-    for(const m of cands){
-      board[m.r][m.c]=current;
-      const won=winsAt2(board,m.r,m.c,current);
-      const val = won? -900000 + (4-depth)*1000 : minimax(board,depth-1,alpha,beta,me,me);
-      board[m.r][m.c]=EMPTY;
-      best=Math.min(best,val); beta=Math.min(beta,best);
-      if(beta<=alpha){ aiStats.prunes++; break; }
-    }
-    return best;
-  }
-}
-// versión sin restaurar (el llamador ya puso la ficha)
-function winsAt2(board,r,c,p){
-  const n=board.length;
-  for(const [dr,dc] of DIRS){
-    let cnt=1;
-    for(const s of[1,-1]){ let nr=r+dr*s,nc=c+dc*s; while(nr>=0&&nc>=0&&nr<n&&nc<n&&board[nr][nc]===p){cnt++;nr+=dr*s;nc+=dc*s;} }
-    if(cnt>=5) return true;
-  }
-  return false;
-}
-function orderMoves(cands, board, p){
-  return cands.map(m=>({...m, s:moveValue(board,m.r,m.c,p)})).sort((a,b)=>b.s-a.s);
-}
-
-// punto de entrada de la IA: devuelve {move, score, depth, ms, heat, reason}
-function aiMove(board, me, diff){
-  const cfg=DIFF_CFG[diff]||DIFF_CFG.medium;
-  const opp=me===P1?P2:P1;
-  aiStats={nodes:0,prunes:0};
-  const t0=performance.now();
-  const cands=genCandidates(board,2);
-
-  // 1) ¿gano ya?
-  for(const m of cands){ if(winsAt(board,m.r,m.c,me)) return finishAI(m,Infinity,cfg.depth,t0,board,me,'¡Tengo cinco en línea! Jugada ganadora.'); }
-  // 2) ¿el rival gana al siguiente? -> bloquear
-  for(const m of cands){ if(winsAt(board,m.r,m.c,opp)) return finishAI(m,90000,cfg.depth,t0,board,me,'Bloqueando: el rival tenía cuatro y ganaría aquí.'); }
-
-  // 3) búsqueda minimax alfa-beta
-  const ordered=orderMoves(cands,board,me).slice(0, diff==='insane'?12:10);
-  let best=null, bestVal=-Infinity;
-  const scored=[];
-  for(const m of ordered){
-    board[m.r][m.c]=me;
-    let val = winsAt2(board,m.r,m.c,me)? 900000 : minimax(board,cfg.depth-1,-Infinity,Infinity,me,opp);
-    board[m.r][m.c]=EMPTY;
-    scored.push({...m,val});
-    if(val>bestVal){ bestVal=val; best=m; }
-  }
-  // 4) ruido por dificultad: a veces elige entre las mejores opciones
-  if(cfg.noise>0 && Math.random()<cfg.noise && scored.length>1){
-    scored.sort((a,b)=>b.val-a.val);
-    const top=scored.slice(0,Math.min(4,scored.length));
-    best=top[Math.floor(Math.random()*top.length)];
-    bestVal=best.val;
-  }
-  return finishAI(best,bestVal,cfg.depth,t0,board,me, reasonFor(board,best,me));
-}
-function finishAI(move,score,depth,t0,board,me,reason){
-  const ms=Math.round(performance.now()-t0);
-  return {move,score,depth,ms,nodes:aiStats.nodes,prunes:aiStats.prunes,heat:buildHeat(board,me),reason};
-}
-// describe por qué jugó (analiza patrones creados/bloqueados)
-function reasonFor(board,m,me){
-  if(!m) return 'Sin jugadas disponibles.';
-  const opp=me===P1?P2:P1;
-  const myRun=maxRunAt(board,m.r,m.c,me);
-  const oppRun=maxRunAt(board,m.r,m.c,opp);
-  if(myRun>=4) return 'Creando un cuatro: amenaza de victoria inmediata.';
-  if(oppRun>=4) return 'Bloqueando un cuatro del rival.';
-  if(myRun===3 && oppRun===3) return 'Jugada doble: ataco y defiendo un tres a la vez.';
-  if(oppRun===3) return 'Defendiendo un tres abierto del rival.';
-  if(myRun===3) return 'Construyendo un tres abierto (doble amenaza potencial).';
-  if(myRun===2) return 'Extendiendo mis líneas y ganando territorio central.';
-  return 'Maximizando el valor posicional según la heurística.';
-}
-function maxRunAt(board,r,c,p){
-  const n=board.length; board[r][c]=p; let mx=1;
-  for(const [dr,dc] of DIRS){ let cnt=1; for(const s of[1,-1]){let nr=r+dr*s,nc=c+dc*s; while(nr>=0&&nc>=0&&nr<n&&nc<n&&board[nr][nc]===p){cnt++;nr+=dr*s;nc+=dc*s;}} mx=Math.max(mx,cnt); }
-  board[r][c]=EMPTY; return mx;
-}
 // mapa de calor: valor normalizado de cada casilla candidata
 function buildHeat(board,me){
   if(!settings.heatmap) return null;
@@ -750,11 +568,6 @@ function checkThreats(){
   else if(t2) el.textContent='⚠ ¡EL CIAN TIENE UN CUATRO!';
   else if(t1) el.textContent='⚠ ¡EL MORADO TIENE UN CUATRO!';
   else el.textContent='';
-}
-function hasOpenFour(board,p){
-  const n=board.length;
-  for(let r=0;r<n;r++)for(let c=0;c<n;c++) if(board[r][c]===EMPTY){ if(winsAt(board,r,c,p)) return true; }
-  return false;
 }
 
 // ============================================================================

@@ -1,0 +1,19 @@
+{
+  "scripts": {
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest",
+    "test:e2e": "bddgen && playwright test",
+    "allure:report": "allure generate allure-results --clean -o allure-report",
+    "allure:serve": "allure serve allure-results",
+    "e2e:allure": "npm run test:e2e && npm run allure:report"
+  },
+  "devDependencies": {
+    "@amiceli/vitest-cucumber": "^7.0.0",
+    "@playwright/test": "^1.61.1",
+    "@vitest/ui": "^4.1.9",
+    "allure-commandline": "^2.43.0",
+    "allure-playwright": "^3.10.2",
+    "playwright-bdd": "^9.2.0",
+    "vitest": "^4.1.9"
+  }
+}
